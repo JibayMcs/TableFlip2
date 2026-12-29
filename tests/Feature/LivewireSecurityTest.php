@@ -34,7 +34,20 @@ test('the livewire update endpoint ignores a request without the livewire header
         ->assertNotFound();
 });
 
-test('the livewire update endpoint refuses a snapshot with an invalid checksum', function () use ($corruptPayload) {
-    $this->postJson(EndpointResolver::updatePath(), $corruptPayload, ['X-Livewire' => '1'])
-        ->assertStatus(419);
+test('the livewire update endpoint answers 419 to a real snapshot with a forged checksum', function () {
+    // A hand-made snapshot has no memo.release and is refused by the release token before the
+    // checksum is read: only a real snapshot from a rendered page exercises the checksum.
+    $html = $this->get('/login')->assertOk()->getContent();
+    preg_match_all('/wire:snapshot="([^"]+)"/', $html, $found);
+    $snapshot = collect($found[1])
+        ->map(fn (string $raw) => json_decode(html_entity_decode($raw, ENT_QUOTES), true))
+        ->first(fn (array $snap) => ($snap['memo']['name'] ?? null) === 'auth.login');
+    expect($snapshot)->not->toBeNull('the login snapshot is in the page');
+    $snapshot['checksum'] = str_repeat('0', 64);
+
+    config(['app.debug' => false]);
+
+    $this->postJson(EndpointResolver::updatePath(), [
+        'components' => [['snapshot' => json_encode($snapshot), 'updates' => [], 'calls' => []]],
+    ], ['X-Livewire' => '1'])->assertStatus(419);
 });
