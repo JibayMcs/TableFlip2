@@ -1,0 +1,37 @@
+# TableFlip — outillage de dev (tests, composer, build front), jamais déployé :
+# Dokploy utilise .docker/docker-compose.yml.
+#
+#   docker compose -f .docker/docker-compose.dev.yml up -d
+#   docker compose -f .docker/docker-compose.dev.yml exec -T php composer install
+#   docker compose -f .docker/docker-compose.dev.yml exec -T php vendor/bin/pest
+#   docker compose -f .docker/docker-compose.dev.yml exec -T node sh -c "npm ci && npm run build"
+#
+# network_mode: host : pas de réseau bridge créé (composer et npm ont besoin d'Internet).
+
+name: tableflip-dev
+
+services:
+  php:
+    image: thecodingmachine/php:8.3-v5-cli
+    working_dir: /var/www/html
+    network_mode: host
+    command: ["sleep", "infinity"]
+    environment:
+      PHP_EXTENSION_INTL: "1"
+      PHP_EXTENSION_PDO_SQLITE: "1"
+      PHP_EXTENSION_SQLITE3: "1"
+      PHP_EXTENSION_BCMATH: "1"
+      PHP_EXTENSION_ZIP: "1"
+      PHP_EXTENSION_REDIS: "1"
+      APP_KEY: base64:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGtleXRlc3Q=
+    volumes:
+      - ..:/var/www/html
+
+  node:
+    image: node:22-alpine
+    working_dir: /app
+    network_mode: host
+    user: "${UID:-1000}:${GID:-1000}"
+    command: ["sleep", "infinity"]
+    volumes:
+      - ..:/app
